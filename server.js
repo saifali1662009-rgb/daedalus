@@ -27,7 +27,7 @@ const server = http.createServer(async (req,res)=>{
       if (!Array.isArray(input.messages) || input.messages.length === 0) return send(res,400,JSON.stringify({error:'A prompt is required.'}));
       const upstream = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
         method:'POST', headers:{ 'Authorization':'Bearer '+key, 'Content-Type':'application/json', 'Accept':'application/json' },
-        body:JSON.stringify({ model:'nvidia/nemotron-3.5-super-vl-120b-a12b', messages:input.messages, temperature:0.4, top_p:0.95, max_tokens:8192, stream:false, reasoning_effort:'high' }), signal:AbortSignal.timeout(180000)
+        body:JSON.stringify({ model:'nvidia/nemotron-3.5-super-vl-120b-a12b', messages:input.messages, temperature:0.4, top_p:0.95, max_tokens:8192, stream:false, reasoning_effort:'high' }), signal:AbortSignal.timeout(280000)
       });
       const text = await upstream.text();
       res.writeHead(upstream.status, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' });
