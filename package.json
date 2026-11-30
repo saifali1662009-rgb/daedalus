@@ -1,0 +1,9 @@
+{
+  "name": "daedalus-skill-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daedalus is a local browser app for generating and evaluating reusable AI skills with NVIDIA Nemotron.",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
+
