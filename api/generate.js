@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
         'x-daedalus-proxy-token': proxyToken
       },
       body: JSON.stringify({ messages: req.body.messages }),
-      signal: AbortSignal.timeout(55000)
+      signal: AbortSignal.timeout(280000)
     });
     const body = await upstream.text();
     res.status(upstream.status);
