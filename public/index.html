@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f4f1"><link rel="icon" type="image/png" href="/daedalus.png"><meta name="description" content="Generate, evaluate and refine reusable AI skills privately on your computer.">
+  <title>Daedalus — Private AI skill generator</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="#top"><span class="brand-mark"><img src="/daedalus.png" alt=""></span><span>daedalus<small>PRIVATE WORKSPACE</small></span></a>
+    <div class="nav-label">WORKSPACE</div><a class="nav-item active" href="#top"><span>◈</span> New skill</a><a class="nav-item" href="#roles"><span>◎</span> The workflow</a>
+    <div class="side-note"><span class="lock">▣</span><div><b>Runs on your device</b><p>Your key stays in page memory and passes through the API services only when you generate.</p></div></div>
+    <div class="sidebar-foot">NVIDIA NEMOTRON 3.5<br><span>SUPER VL · 120B</span></div>
+  </aside>
+  <main id="top">
+    <header class="topbar"><div class="crumb">DAEDALUS <span>/</span> NEW SKILL</div><div class="top-actions"><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">DARK MODE</span></button><div class="local-pill"><i></i> LOCAL SESSION</div></div></header>
+    <section class="intro"><div class="eyebrow"><span></span> YOUR IDEAS, TURNED INTO SKILLS</div><h1>Make a skill that<br><em>knows how to work.</em></h1><p>Describe what you need. Seven specialist roles will shape, build, test, and adapt a ready-to-use skill package.</p></section>
+    <section class="form-card" aria-label="Skill requirements">
+      <div class="card-heading"><div><div class="step-tag">01 <span>·</span> SET THE DIRECTION</div><h2>What are we making?</h2></div><div class="required">ALL FIELDS REQUIRED</div></div>
+      <label class="field-label" for="apiKey">NVIDIA API key <span class="muted">· asked each session</span></label>
+      <div class="key-wrap"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your NVIDIA API key"/><button id="toggleKey" type="button" class="show-key" aria-label="Show API key">SHOW</button></div>
+      <div id="keyState" class="field-hint">Stored in memory only. It is never written to browser storage or a file.</div><a class="api-help" href="https://build.nvidia.com/explore/discover" target="_blank" rel="noopener noreferrer">Get an NVIDIA API key <span aria-hidden="true">↗</span></a>
+      <div class="grid-fields">
+        <div><label class="field-label" for="target">Target AI platform</label><div class="select-wrap"><select id="target"><option value="Claude">Claude</option><option value="ChatGPT">ChatGPT</option><option value="Other / portable">Other / portable</option></select><span>⌄</span></div></div>
+        <div><label class="field-label" for="skillName">Skill name <span class="muted">· optional</span></label><input id="skillName" type="text" maxlength="80" placeholder="e.g. Research brief writer"/></div>
+      </div>
+      <label class="field-label" for="requirements">Your requirements</label><textarea id="requirements" rows="7" maxlength="16000" placeholder="What should the skill help someone do? Include who will use it, the kind of input they have, what a good result looks like, and any rules or limits you already know."></textarea>
+      <div class="textarea-foot"><span>Be specific if you can. The analyst will flag gaps and contradictions.</span><span id="charCount">0 / 16,000</span></div>
+      <div class="actions"><div class="privacy-note"><span>⌁</span> No account. No saved key. No chat history stored.</div><button id="generate" class="primary-btn"><span>Generate skill</span><b>→</b></button></div>
+    </section>
+    <section id="runSection" class="run-section hidden" aria-live="polite">
+      <div class="run-head"><div><div class="step-tag">02 <span>·</span> THE SKILL TEAM</div><h2 id="runTitle">Building your skill</h2><p id="runSub">Each role passes its work to the next.</p></div><button id="cancelRun" class="text-btn">Cancel run</button></div>
+      <div id="roleList" class="role-list"></div>
+      <div id="result" class="result hidden"></div>
+    </section>
+    <section id="roles" class="roles-intro"><div class="step-tag">BUILT-IN WORKFLOW</div><h2>Seven roles. One finished skill.</h2><div class="role-chips"><span>01 Analyst</span><span>02 Architect</span><span>03 Engineer</span><span>04 Evaluator</span><span>05 Optimizer</span><span>06 Platform</span><span>07 Orchestrator</span></div></section>
+    <footer>DAEDALUS <span>·</span> BUILT FOR YOUR PRIVATE WORKSPACE</footer>
+  </main>
+</div>
+<script src="/app.js" defer></script>
+</body>
+</html>
+
+
