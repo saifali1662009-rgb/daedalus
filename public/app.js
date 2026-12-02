@@ -39,8 +39,154 @@ result.querySelector('#copyFile').addEventListener('click',async e=>{try{await n
 result.querySelector('#downloadPackage').addEventListener('click',()=>downloadBundle(files,report));
 document.getElementById('allOutputs').innerHTML=outputs.map((o,i)=>'<details><summary>0'+(i+1)+' · '+safeText(roles[i].name)+'</summary><pre class="output">'+safeText(o)+'</pre></details>').join('');
 }
-function extractFiles(text){const matches=[...text.matchAll(/(?:^|\n)\s*(?:#{1,4}\s*)?FILE:\s*([^\n]+)\n/g)];const files={};for(let i=0;i<matches.length;i++){const name=matches[i][1].trim().replace(/^`|`$/g,'');const start=matches[i].index+matches[i][0].length;const end=i+1<matches.length?matches[i+1].index:text.length;const content=text.slice(start,end).trim();if(/^[\w./-]+$/.test(name)&&content)files[name]=content+'\n';}if(!files['SKILL.md']){const fences=[...text.matchAll(/```(?:markdown|md)?\s*\n([\s\S]*?)```/gi)];const candidate=fences.map(m=>m[1].trim()).find(s=>/^---\s*\n[\s\S]*?name:/m.test(s)||/^#\s+.+/m.test(s));if(candidate)files['SKILL.md']=candidate+'\n';}if(!Object.keys(files).length)files['SKILL.md']=text.trim()+'\n';return files;}
-function downloadBundle(files,report){let body='SKILL FOUNDRY PACKAGE\nTarget: '+targetEl.value+'\nGenerated: '+new Date().toLocaleString()+'\n\n';for(const [name,content] of Object.entries(files))body+='='.repeat(72)+'\nFILE: '+name+'\n'+'='.repeat(72)+'\n\n'+content+'\n\n';body+='='.repeat(72)+'\nEVALUATION REPORT\n'+'='.repeat(72)+'\n\n'+report+'\n';const blob=new Blob([body],{type:'text/markdown;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(nameEl.value.trim()||'generated-skill').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-package.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function sanitizeArchivePath(name) {
+  const candidate = String(name).trim().replace(/^`|`$/g, "").replace(/\\/g, "/");
+  if (!candidate || candidate.startsWith("/") || /^[A-Za-z]:/.test(candidate)) return null;
+  const parts = candidate.split("/");
+  if (parts.some(p => !p || p === "." || p === "..")) return null;
+  if (!parts.every(p => /^[A-Za-z0-9 _.-]+$/.test(p))) return null;
+  return parts.join("/");
+}
+
+function extractFiles(text) {
+  const matches = [...text.matchAll(/(?:^|\n)\s*(?:#{1,4}\s*)?FILE:\s*([^\n]+)\n/g)];
+  const files = Object.create(null);
+
+  for (let i = 0; i < matches.length; i++) {
+    const name = sanitizeArchivePath(matches[i][1]);
+    const start = matches[i].index + matches[i][0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const content = text.slice(start, end).trim();
+    if (name && content) files[name] = content + "\n";
+  }
+
+  if (!files["SKILL.md"]) {
+    const fences = [...text.matchAll(/```(?:markdown|md)?\s*\n([\s\S]*?)```/gi)];
+    const candidate = fences.map(m => m[1].trim()).find(
+      s => /^---\s*\n[\s\S]*?name:/m.test(s) || /^#\s+.+/m.test(s)
+    );
+    if (candidate) files["SKILL.md"] = candidate + "\n";
+  }
+
+  if (!Object.keys(files).length) files["SKILL.md"] = text.trim() + "\n";
+  return files;
+}
+
+function zipConcat(parts) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+function zipU16(value) {
+  const out = new Uint8Array(2);
+  new DataView(out.buffer).setUint16(0, value, true);
+  return out;
+}
+
+function zipU32(value) {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, value >>> 0, true);
+  return out;
+}
+
+const zipCrcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function zipCrc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc = zipCrcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createZip(fileMap) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let localOffset = 0;
+  const names = Object.keys(fileMap);
+
+  for (const name of names) {
+    const nameBytes = encoder.encode(name);
+    const data = encoder.encode(String(fileMap[name]));
+    const crc = zipCrc32(data);
+
+    const local = zipConcat([
+      zipU32(0x04034b50), zipU16(20), zipU16(0x0800), zipU16(0),
+      zipU16(0), zipU16(0x21), zipU32(crc), zipU32(data.length),
+      zipU32(data.length), zipU16(nameBytes.length), zipU16(0), nameBytes, data
+    ]);
+    localParts.push(local);
+
+    const central = zipConcat([
+      zipU32(0x02014b50), zipU16(20), zipU16(20), zipU16(0x0800),
+      zipU16(0), zipU16(0), zipU16(0x21), zipU32(crc),
+      zipU32(data.length), zipU32(data.length), zipU16(nameBytes.length),
+      zipU16(0), zipU16(0), zipU16(0), zipU16(0), zipU32(0),
+      zipU32(localOffset), nameBytes
+    ]);
+    centralParts.push(central);
+    localOffset += local.length;
+  }
+
+  const central = zipConcat(centralParts);
+  const end = zipConcat([
+    zipU32(0x06054b50), zipU16(0), zipU16(0), zipU16(names.length),
+    zipU16(names.length), zipU32(central.length), zipU32(localOffset), zipU16(0)
+  ]);
+
+  return zipConcat([...localParts, central, end]);
+}
+
+function downloadBundle(files, report) {
+  const bundle = Object.create(null);
+
+  for (const [name, content] of Object.entries(files)) {
+    const safeName = sanitizeArchivePath(name);
+    if (safeName) bundle[safeName] = content;
+  }
+
+  if (outputs[0]) bundle["generation-reports/requirements-analysis.md"] = outputs[0] + "\n";
+  if (outputs[1]) bundle["generation-reports/skill-architecture.md"] = outputs[1] + "\n";
+  if (outputs[3]) bundle["generation-reports/evaluation.md"] = outputs[3] + "\n";
+  if (report) bundle["generation-reports/orchestrator-handoff.md"] = report + "\n";
+
+  bundle["PACKAGE-INDEX.md"] = [
+    "Daedalus skill package",
+    "Target platform: " + targetEl.value,
+    "Generated: " + new Date().toLocaleString(),
+    "",
+    "Files in this archive:",
+    ...Object.keys(bundle).map(name => "- " + name)
+  ].join("\n") + "\n";
+
+  const zipData = createZip(bundle);
+  const blob = new Blob([zipData], { type: "application/zip" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (nameEl.value.trim() || "daedalus-skill")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") + "-package.zip";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 function errorCard(message){result.classList.remove('hidden');result.innerHTML='<div class="result-head"><b>The run stopped</b></div><p>'+safeText(message)+'</p><p class="field-hint">Your completed role outputs are still available below for this page session. Correct the issue and start a new run to retry.</p><div id="allOutputs"></div>';document.getElementById('allOutputs').innerHTML=outputs.map((o,i)=>'<details><summary>0'+(i+1)+' · '+safeText(roles[i].name)+'</summary><pre class="output">'+safeText(o)+'</pre></details>').join('');}
 genBtn.addEventListener('click',async()=>{
  const key=keyEl.value.trim(), req=reqEl.value.trim();if(!key){keyEl.focus();document.getElementById('keyState').textContent='Please paste your NVIDIA API key to continue.';return;}if(!req){reqEl.focus();return;}
